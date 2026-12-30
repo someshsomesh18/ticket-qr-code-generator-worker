@@ -108,6 +108,16 @@ a:focus-visible {
   display: inline-block;
 }
 
+.qr-frame img {
+  display: block;
+  width: 192px;
+  height: 192px;
+  max-width: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

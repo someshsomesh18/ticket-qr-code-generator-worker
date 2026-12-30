@@ -1,0 +1,21 @@
+# Dependency directories
+node_modules/
+dist/
+build/
+coverage/
+
+# Local database files
+*.sqlite
+*.sqlite-journal
+*.db
+
+# Build artifacts and temp files
+.vite/
+.output/
+.temp/
+*.log
+out.txt
+test-output.txt
+ui-out.txt
+diff-*.txt
+full.txt

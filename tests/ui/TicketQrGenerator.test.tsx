@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -257,6 +257,25 @@ describe('Ticket QR Code Generator UI (v1)', () => {
     await user.type(ticketInput, xssPayload);
     await user.click(screen.getByRole('button', { name: /generate qr/i }));
     expect(container.querySelectorAll('script')).toHaveLength(0);
+  });
+
+  it('sanitizes markup before storing text input in component state', async () => {
+    fetchMock.mockResolvedValueOnce(
+      mockJsonResponse({ items: [], pagination: { limit: 20, hasMore: false, nextCursor: null } })
+    );
+
+    render(<App />);
+    await screen.findByRole('heading', { name: /no qr jobs/i });
+
+    const ticketInput = screen.getByLabelText(/upstream ticket id/i);
+    fireEvent.change(ticketInput, {
+      target: { value: '<script>window.__xss=1</script><img src=x onerror=alert(1)>' }
+    });
+
+    const sanitizedValue = (ticketInput as HTMLInputElement).value;
+    expect(sanitizedValue).not.toContain('<script');
+    expect(sanitizedValue).not.toContain('<img');
+    expect(sanitizedValue).not.toContain('onerror=');
   });
 
   it('displays purged-asset notice and disables Print when SUCCEEDED job has artifactAvailable: false', async () => {

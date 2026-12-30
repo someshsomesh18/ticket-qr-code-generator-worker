@@ -1,0 +1,35 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/HP/Desktop/ticket-qr-code-generator-worker[39m
+
+ [31m❯[39m tests/ui/TicketQrGenerator.test.tsx [2m([22m[2m7 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 5064[2mms[22m[39m
+   [33m[2m✓[22m[39m Ticket QR Code Generator UI (v1)[2m > [22mrenders a friendly empty state when GET /v1/qr-jobs returns no items [33m732[2mms[22m[39m
+   [33m[2m✓[22m[39m Ticket QR Code Generator UI (v1)[2m > [22msubmits a QR generation request, shows loading feedback, polls until SUCCEEDED, renders SVG via <img>, and logs the UI-only analytics message [33m1382[2mms[22m[39m
+   [33m[2m✓[22m[39m Ticket QR Code Generator UI (v1)[2m > [22mblocks missing and malformed inputs, links clear field errors, moves focus to error summary, and preserves valid input [33m735[2mms[22m[39m
+   [33m[2m✓[22m[39m Ticket QR Code Generator UI (v1)[2m > [22mhandles XSS payloads safely without executing scripts or injecting raw HTML [33m1212[2mms[22m[39m
+[31m   [31m×[31m Ticket QR Code Generator UI (v1)[2m > [22msanitizes markup before storing text input in component state[90m 207[2mms[22m[31m[39m
+[31m     → expected '&lt;script&gt;window.__xss=1&lt;/scri…' not to contain 'onerror='[39m
+   [33m[2m✓[22m[39m Ticket QR Code Generator UI (v1)[2m > [22msupports keyboard navigation, accessible labels, and passes axe accessibility checks [33m645[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 1 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m tests/ui/TicketQrGenerator.test.tsx[2m > [22mTicket QR Code Generator UI (v1)[2m > [22msanitizes markup before storing text input in component state
+[31m[1mAssertionError[22m: expected '&lt;script&gt;window.__xss=1&lt;/scri…' not to contain 'onerror='[39m
+
+Expected: [32m"onerror="[39m
+Received: [31m"&lt;script&gt;window.__xss=1&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt;"[39m
+
+[36m [2m❯[22m tests/ui/TicketQrGenerator.test.tsx:[2m278:32[22m[39m
+    [90m276| [39m    [34mexpect[39m(sanitizedValue)[33m.[39mnot[33m.[39m[34mtoContain[39m([32m'<script'[39m)[33m;[39m
+    [90m277| [39m    [34mexpect[39m(sanitizedValue)[33m.[39mnot[33m.[39m[34mtoContain[39m([32m'<img'[39m)[33m;[39m
+    [90m278| [39m    [34mexpect[39m(sanitizedValue)[33m.[39mnot[33m.[39m[34mtoContain[39m([32m'onerror='[39m)[33m;[39m
+    [90m   | [39m                               [31m^[39m
+    [90m279| [39m  })[33m;[39m
+    [90m280| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m6 passed[39m[22m[90m (7)[39m
+[2m   Start at [22m 21:02:44
+[2m   Duration [22m 10.72s[2m (transform 413ms, setup 864ms, collect 1.24s, tests 5.06s, environment 2.56s, prepare 301ms)[22m
+

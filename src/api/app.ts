@@ -3,6 +3,8 @@ import express, { type Request, type Response } from 'express';
 import { openDatabase } from './db';
 import { createMemoryArtifactStore, runNextWorkerJob } from './worker';
 
+
+
 export interface CreateAppOptions {
   sqlitePath?: string;
   ephemeralSecret?: string;

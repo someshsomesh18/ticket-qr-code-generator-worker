@@ -5,6 +5,13 @@ const ANALYTICS_MESSAGE = '[Analytics] User interacted with Ticket QR Code Gener
 const SOURCE_RE = /^[a-z0-9_-]{1,64}$/;
 const TICKET_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
+function sanitizeTextInput(value: string): string {
+  return value
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 export interface QrJobSummary {
   jobId: string;
   upstreamSourceSystem: string;
@@ -268,7 +275,7 @@ export default function App() {
                 name="upstreamSourceSystem"
                 type="text"
                 value={upstreamSourceSystem}
-                onChange={(e) => setUpstreamSourceSystem(e.target.value)}
+                onChange={(e) => setUpstreamSourceSystem(sanitizeTextInput(e.target.value))}
                 aria-invalid={sourceError ? 'true' : undefined}
                 aria-describedby={sourceError ? 'upstreamSourceSystem-error' : undefined}
               />
@@ -286,7 +293,7 @@ export default function App() {
                 name="upstreamTicketId"
                 type="text"
                 value={upstreamTicketId}
-                onChange={(e) => setUpstreamTicketId(e.target.value)}
+                onChange={(e) => setUpstreamTicketId(sanitizeTextInput(e.target.value))}
                 aria-invalid={ticketError ? 'true' : undefined}
                 aria-describedby={ticketError ? 'upstreamTicketId-error' : undefined}
               />

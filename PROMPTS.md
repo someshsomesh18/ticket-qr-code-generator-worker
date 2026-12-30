@@ -297,6 +297,21 @@ Preserve the agreed v1 scope and requirements: accessible QR generation UI, load
 
 ## Prompt 23 — Final DoD Pass (ESLint, XSS State Sanitization, Browser Preview & Lighthouse)
 
+## Prompt 23 — Final DoD Pass (ESLint, XSS State Sanitization, Browser Preview & Lighthouse)
+
+```text
+Do a final DoD pass on the working implementation. Keep the existing tests and v1 scope; do not remove or weaken tests.
+
+1. Add an ESLint configuration and package script. Run lint and fix all warnings/errors.
+2. Check the XSS requirement: user text must be sanitized before it is stored in UI state, not merely rendered safely. If coverage is missing, write a failing test first, then make the smallest implementation change to pass it.
+3. Run npm.cmd test and npm.cmd lint. Report the actual results.
+4. Launch the app in the browser preview and manually check empty results, slow-network loading feedback, invalid form fields, keyboard navigation, and the primary QR generation flow.
+5. Run Lighthouse accessibility and report the actual score. Do not claim 100% unless the run confirms it.
+6. Check that implementation choices are documented without silently closing open ADRs. Update PROMPTS.md with this exact prompt.
+
+If a browser or Lighthouse check cannot be run, say which one and why. Summarize any remaining DoD gaps.
+```
+
 ```text
 Do a final DoD pass on the working implementation. Keep the existing tests and v1 scope; do not remove or weaken tests.
 
