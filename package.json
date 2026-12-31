@@ -8,8 +8,10 @@
     "start": "node server.mjs",
     "test": "node ./node_modules/vitest/vitest.mjs run",
     "test:watch": "node ./node_modules/vitest/vitest.mjs",
-    "lint": "node ./node_modules/eslint/bin/eslint.js ."
+    "lint": "node ./node_modules/eslint/bin/eslint.js .",
+    "build": "vite build"  
   },
+  
   "dependencies": {
     "express": "^4.21.2",
     "qrcode": "^1.5.4",
