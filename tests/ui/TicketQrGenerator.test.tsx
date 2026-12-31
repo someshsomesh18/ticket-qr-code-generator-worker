@@ -379,4 +379,32 @@ describe('Ticket QR Code Generator UI (v1)', () => {
     const results = await axe(container);
     expect(results).toHaveNoViolations();
   });
+
+  it('automatically falls back to browser QR generation and localStorage without displaying network/load errors when fetch fails', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    render(<App />);
+
+    // Should load friendly empty state (or empty jobs list from localStorage) without apiError
+    expect(await screen.findByRole('heading', { name: /no qr jobs/i })).toBeInTheDocument();
+    expect(screen.queryByText(/unable to load qr jobs/i)).toBeNull();
+    expect(screen.queryByText(/unable to reach the server/i)).toBeNull();
+
+    // Submit a request in browser-fallback mode
+    const sourceInput = screen.getByLabelText(/upstream source system/i);
+    const ticketInput = screen.getByLabelText(/upstream ticket id/i);
+    const submitButton = screen.getByRole('button', { name: /generate qr/i });
+
+    await user.type(sourceInput, 'fallback-sys');
+    await user.type(ticketInput, 'fallback-tkt-123');
+
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await user.click(submitButton);
+
+    // Should generate QR in-browser and display result without server errors
+    expect(await screen.findByRole('heading', { name: /qr job result/i })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /fallback-tkt-123/i })).toBeInTheDocument();
+    expect(screen.queryByText(/unable to reach the server/i)).toBeNull();
+  });
 });

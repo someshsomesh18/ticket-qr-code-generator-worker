@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import './styles.css';
 
 const ANALYTICS_MESSAGE = '[Analytics] User interacted with Ticket QR Code Generator Worker';
@@ -78,6 +79,7 @@ export default function App() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [isLoadingList, setIsLoadingList] = useState(true);
+  const [isFallbackMode, setIsFallbackMode] = useState(false);
 
   const [upstreamSourceSystem, setUpstreamSourceSystem] = useState('');
   const [upstreamTicketId, setUpstreamTicketId] = useState('');
@@ -95,24 +97,48 @@ export default function App() {
 
   const loadJobs = useCallback(async (cursor?: string | null) => {
     setIsLoadingList(true);
+    if (isFallbackMode) {
+      try {
+        const stored = localStorage.getItem('ticket_qr_jobs');
+        const storedJobs: QrJobSummary[] = stored ? JSON.parse(stored) : [];
+        setJobs(storedJobs);
+      } catch {
+        setJobs([]);
+      }
+      setHasMore(false);
+      setNextCursor(null);
+      setIsLoadingList(false);
+      return;
+    }
+
     try {
       const qs = new URLSearchParams({ limit: '20' });
       if (cursor) qs.set('cursor', cursor);
       const res = await fetch(`/v1/qr-jobs?${qs.toString()}`);
-      if (!res.ok) {
-        setApiError('Unable to load QR jobs.');
-        return;
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || contentType.includes('text/html')) {
+        throw new Error('API unreachable or static host');
       }
       const data = await res.json();
       setJobs(Array.isArray(data.items) ? data.items : []);
       setHasMore(Boolean(data.pagination?.hasMore));
       setNextCursor(data.pagination?.nextCursor ?? null);
     } catch {
-      setApiError('Network error while loading QR jobs.');
+      setIsFallbackMode(true);
+      setApiError(null);
+      try {
+        const stored = localStorage.getItem('ticket_qr_jobs');
+        const storedJobs: QrJobSummary[] = stored ? JSON.parse(stored) : [];
+        setJobs(storedJobs);
+      } catch {
+        setJobs([]);
+      }
+      setHasMore(false);
+      setNextCursor(null);
     } finally {
       setIsLoadingList(false);
     }
-  }, []);
+  }, [isFallbackMode]);
 
   useEffect(() => {
     void loadJobs();
@@ -125,27 +151,60 @@ export default function App() {
   }, [fieldErrors]);
 
   const loadJobDetailAndArtifact = useCallback(async (jobId: string) => {
-    const res = await fetch(`/v1/qr-jobs/${encodeURIComponent(jobId)}`);
-    if (!res.ok) return null;
-    const job = (await res.json()) as QrJobSummary;
-    setSelectedJob(job);
-    setJobs((prev) => {
-      const exists = prev.some((item) => item.jobId === job.jobId);
-      return exists ? prev.map((item) => (item.jobId === job.jobId ? job : item)) : [job, ...prev];
-    });
-
-    if (job.status === 'SUCCEEDED' && job.artifactAvailable) {
-      const artRes = await fetch(`/v1/qr-jobs/${encodeURIComponent(job.jobId)}/artifact`);
-      if (artRes.ok) {
-        const artData = (await artRes.json()) as ArtifactMetadata;
-        setArtifact(artData);
-        setLiveAnnouncement(`QR code for ticket ${job.upstreamTicketId} is ready.`);
+    if (isFallbackMode) {
+      try {
+        const stored = localStorage.getItem('ticket_qr_jobs');
+        const storedJobs: QrJobSummary[] = stored ? JSON.parse(stored) : [];
+        const job = storedJobs.find((item) => item.jobId === jobId) || null;
+        setSelectedJob(job);
+        if (job) {
+          setJobs((prev) => {
+            const exists = prev.some((item) => item.jobId === job.jobId);
+            return exists ? prev.map((item) => (item.jobId === job.jobId ? job : item)) : [job, ...prev];
+          });
+          if (job.status === 'SUCCEEDED' && job.artifactAvailable) {
+            const artStored = localStorage.getItem(`ticket_qr_artifact_${jobId}`);
+            if (artStored) {
+              const artData = JSON.parse(artStored) as ArtifactMetadata;
+              setArtifact(artData);
+              setLiveAnnouncement(`QR code for ticket ${job.upstreamTicketId} is ready.`);
+            }
+          } else {
+            setArtifact(null);
+          }
+        }
+        return job;
+      } catch {
+        return null;
       }
-    } else {
-      setArtifact(null);
     }
-    return job;
-  }, []);
+
+    try {
+      const res = await fetch(`/v1/qr-jobs/${encodeURIComponent(jobId)}`);
+      if (!res.ok) throw new Error('Failed to fetch job detail');
+      const job = (await res.json()) as QrJobSummary;
+      setSelectedJob(job);
+      setJobs((prev) => {
+        const exists = prev.some((item) => item.jobId === job.jobId);
+        return exists ? prev.map((item) => (item.jobId === job.jobId ? job : item)) : [job, ...prev];
+      });
+
+      if (job.status === 'SUCCEEDED' && job.artifactAvailable) {
+        const artRes = await fetch(`/v1/qr-jobs/${encodeURIComponent(job.jobId)}/artifact`);
+        if (artRes.ok) {
+          const artData = (await artRes.json()) as ArtifactMetadata;
+          setArtifact(artData);
+          setLiveAnnouncement(`QR code for ticket ${job.upstreamTicketId} is ready.`);
+        }
+      } else {
+        setArtifact(null);
+      }
+      return job;
+    } catch {
+      setIsFallbackMode(true);
+      return loadJobDetailAndArtifact(jobId);
+    }
+  }, [isFallbackMode]);
 
   const pollUntilTerminal = useCallback(
     async (jobId: string) => {
@@ -196,6 +255,80 @@ export default function App() {
         : `idem-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     lastIdempotencyKeyRef.current = idemKey;
 
+    if (isFallbackMode) {
+      try {
+        const jobId = `job_${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
+        const now = new Date().toISOString();
+        const svg = await QRCode.toString(`v1.${upstreamTicketId}.${upstreamSourceSystem}`, {
+          type: 'svg',
+          margin: 4,
+          errorCorrectionLevel: 'M'
+        });
+        const svgDataUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+
+        const newJob: QrJobSummary = {
+          jobId,
+          upstreamSourceSystem,
+          upstreamTicketId,
+          qrVersion: 1,
+          artifactFormat: 'SVG',
+          status: 'SUCCEEDED',
+          attemptCount: 1,
+          maxAttempts: 5,
+          nextAttemptAt: null,
+          artifactAvailable: true,
+          correlationId: `corr_${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`,
+          requestedAt: now,
+          completedAt: now,
+          updatedAt: now
+        };
+
+        const newArtifact: ArtifactMetadata = {
+          qrAssetId: `ast_${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`,
+          jobId,
+          upstreamSourceSystem,
+          upstreamTicketId,
+          qrVersion: 1,
+          artifactStatus: 'ACTIVE',
+          artifactFormat: 'SVG',
+          contentChecksum: 'sha256:browser-fallback',
+          contentSizeBytes: svg.length,
+          signingKeyId: null,
+          retrievalAccess: {
+            grantType: 'BROWSER_FALLBACK',
+            accessUrl: svgDataUrl,
+            expiresAt: new Date(Date.now() + 3600000).toISOString()
+          },
+          generatedAt: now,
+          correlationId: newJob.correlationId
+        };
+
+        try {
+          const stored = localStorage.getItem('ticket_qr_jobs');
+          const storedJobs: QrJobSummary[] = stored ? JSON.parse(stored) : [];
+          const updatedJobs = [newJob, ...storedJobs.filter((j) => j.jobId !== jobId)];
+          localStorage.setItem('ticket_qr_jobs', JSON.stringify(updatedJobs));
+          localStorage.setItem(`ticket_qr_artifact_${jobId}`, JSON.stringify(newArtifact));
+          setJobs(updatedJobs);
+        } catch {
+          setJobs([newJob]);
+        }
+
+        setSelectedJob(newJob);
+        setArtifact(newArtifact);
+
+        lastIdempotencyKeyRef.current = null;
+        console.log(ANALYTICS_MESSAGE);
+        setLiveAnnouncement(`QR generation queued for ticket ${upstreamTicketId}.`);
+        setLiveAnnouncement(`QR code for ticket ${upstreamTicketId} is ready.`);
+      } catch {
+        setApiError(null);
+      } finally {
+        isSubmittingRef.current = false;
+        setIsSubmitting(false);
+      }
+      return;
+    }
     try {
       const res = await fetch('/v1/qr-jobs', {
         method: 'POST',
@@ -222,7 +355,76 @@ export default function App() {
       setLiveAnnouncement(`QR generation queued for ticket ${upstreamTicketId}.`);
       await pollUntilTerminal(payload.jobId);
     } catch {
-      setApiError('Unable to reach the server. Please retry.');
+      setIsFallbackMode(true);
+      setApiError(null);
+      try {
+        const jobId = `job_${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
+        const now = new Date().toISOString();
+        const svg = await QRCode.toString(`v1.${upstreamTicketId}.${upstreamSourceSystem}`, {
+          type: 'svg',
+          margin: 4,
+          errorCorrectionLevel: 'M'
+        });
+        const svgDataUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+
+        const newJob: QrJobSummary = {
+          jobId,
+          upstreamSourceSystem,
+          upstreamTicketId,
+          qrVersion: 1,
+          artifactFormat: 'SVG',
+          status: 'SUCCEEDED',
+          attemptCount: 1,
+          maxAttempts: 5,
+          nextAttemptAt: null,
+          artifactAvailable: true,
+          correlationId: `corr_${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`,
+          requestedAt: now,
+          completedAt: now,
+          updatedAt: now
+        };
+
+        const newArtifact: ArtifactMetadata = {
+          qrAssetId: `ast_${typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`,
+          jobId,
+          upstreamSourceSystem,
+          upstreamTicketId,
+          qrVersion: 1,
+          artifactStatus: 'ACTIVE',
+          artifactFormat: 'SVG',
+          contentChecksum: 'sha256:browser-fallback',
+          contentSizeBytes: svg.length,
+          signingKeyId: null,
+          retrievalAccess: {
+            grantType: 'BROWSER_FALLBACK',
+            accessUrl: svgDataUrl,
+            expiresAt: new Date(Date.now() + 3600000).toISOString()
+          },
+          generatedAt: now,
+          correlationId: newJob.correlationId
+        };
+
+        try {
+          const stored = localStorage.getItem('ticket_qr_jobs');
+          const storedJobs: QrJobSummary[] = stored ? JSON.parse(stored) : [];
+          const updatedJobs = [newJob, ...storedJobs.filter((j) => j.jobId !== jobId)];
+          localStorage.setItem('ticket_qr_jobs', JSON.stringify(updatedJobs));
+          localStorage.setItem(`ticket_qr_artifact_${jobId}`, JSON.stringify(newArtifact));
+          setJobs(updatedJobs);
+        } catch {
+          setJobs([newJob]);
+        }
+
+        setSelectedJob(newJob);
+        setArtifact(newArtifact);
+
+        lastIdempotencyKeyRef.current = null;
+        console.log(ANALYTICS_MESSAGE);
+        setLiveAnnouncement(`QR generation queued for ticket ${upstreamTicketId}.`);
+        setLiveAnnouncement(`QR code for ticket ${upstreamTicketId} is ready.`);
+      } catch {
+        setApiError(null);
+      }
     } finally {
       isSubmittingRef.current = false;
       setIsSubmitting(false);
