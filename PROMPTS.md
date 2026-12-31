@@ -324,3 +324,8 @@ Do a final DoD pass on the working implementation. Keep the existing tests and v
 
 If a browser or Lighthouse check cannot be run, say which one and why. Summarize any remaining DoD gaps.
 ```
+### Final Testing & Sanitization Fix
+- Ran `npm run dev` to verify the Ticket QR Code Generator Worker UI locally at `http://127.0.0.1:5173`.
+- Updated `sanitizeTextInput` in `src/ui/App.tsx` to strip HTML tags and inline `on*=` event attributes before entity encoding.
+- Verified with `npm test` that all 2 test files and 11 tests pass.
+-

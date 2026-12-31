@@ -8,6 +8,8 @@ const TICKET_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 function sanitizeTextInput(value: string): string {
   return value
     .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\bon\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
